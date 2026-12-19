@@ -120,8 +120,10 @@
   textarea { resize: vertical; min-height: 100px; }
   input::placeholder, textarea::placeholder { color: var(--gray-dark); }
   .field-error { display: block; font-size: 12px; color: var(--red); margin-top: 4px; min-height: 16px; font-family: var(--font-display); }
+  input.error, textarea.error { border-color: var(--red) !important; }
   .form-submit { width: 100%; background: var(--red); color: #fff; border: none; border-radius: var(--radius); padding: 15px; font-family: var(--font-display); font-size: 15px; font-weight: 700; cursor: pointer; transition: background var(--transition); letter-spacing: 0.05em; }
   .form-submit:hover { background: var(--red-light); }
+  .form-submit:disabled { opacity: 0.6; cursor: not-allowed; }
   .form-note { text-align: center; font-size: 12.5px; color: var(--gray-dark); margin-top: 1rem; }
 
   /* CTA BANNER */
@@ -284,41 +286,53 @@
       <p style="margin-left:auto; margin-right:auto;">Preencha os dados abaixo — nossa equipe entra em contato em até 1 dia útil para agendar o setup.</p>
     </div>
     <div class="form-wrap-outer">
+      <!-- SUCCESS STATE -->
+      <div id="d-form-success" class="contact-form-wrap" style="display:none; text-align:center; padding:3rem 1rem;">
+        <div style="width:64px;height:64px;background:rgba(74,222,128,0.12);border:1px solid rgba(74,222,128,0.3);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;color:#4ade80;margin:0 auto 1.5rem;"><i class="fa-solid fa-circle-check"></i></div>
+        <h3 style="color:var(--white);font-size:1.3rem;margin-bottom:0.75rem;">Pedido enviado!</h3>
+        <p style="color:var(--gray-dim);font-size:14px;line-height:1.7;">Recebemos sua solicitação. Nossa equipe entra em contato em até <strong style="color:var(--white)">1 dia útil</strong> para agendar o setup.</p>
+      </div>
+
       <form id="diagnostico-form" class="contact-form-wrap" novalidate>
         <div class="form-row">
           <div class="form-group">
             <label for="d-nome">Nome completo *</label>
             <input type="text" id="d-nome" name="nome" placeholder="Seu nome completo" autocomplete="name">
-            <span class="field-error"></span>
+            <span class="field-error" id="d-err-nome"></span>
           </div>
           <div class="form-group">
             <label for="d-email">E-mail corporativo *</label>
             <input type="email" id="d-email" name="email" placeholder="voce@suaempresa.com.br" autocomplete="email">
-            <span class="field-error"></span>
+            <span class="field-error" id="d-err-email"></span>
           </div>
         </div>
         <div class="form-row">
           <div class="form-group">
             <label for="d-telefone">WhatsApp *</label>
             <input type="tel" id="d-telefone" name="telefone" placeholder="(11) 99999-9999" autocomplete="tel">
-            <span class="field-error"></span>
+            <span class="field-error" id="d-err-telefone"></span>
           </div>
           <div class="form-group">
             <label for="d-empresa">Empresa *</label>
             <input type="text" id="d-empresa" name="empresa" placeholder="Nome da sua empresa">
-            <span class="field-error"></span>
+            <span class="field-error" id="d-err-empresa"></span>
           </div>
         </div>
         <div class="form-group">
-          <label for="d-servidores">Nº aproximado de servidores/dispositivos <span class="opt">(se souber)</span></label>
+          <label for="d-servidores">Nº aproximado de servidores/dispositivos *</label>
           <input type="text" id="d-servidores" name="servidores" placeholder="Ex: 15">
+          <span class="field-error" id="d-err-servidores"></span>
         </div>
         <div class="form-group">
           <label for="d-mensagem">Mensagem <span class="opt">(opcional)</span></label>
           <textarea id="d-mensagem" name="mensagem" placeholder="O que você mais quer descobrir sobre sua infraestrutura?"></textarea>
         </div>
-        <button type="submit" class="form-submit">Quero meu diagnóstico gratuito de 15 dias</button>
+        <button type="submit" class="form-submit" id="d-btn-submit">
+          <span id="d-btn-text">Quero meu diagnóstico gratuito de 15 dias</span>
+          <span id="d-btn-loading" style="display:none;">Enviando...</span>
+        </button>
         <p class="form-note">Sem custo. Sem cartão de crédito. Você pode cancelar a qualquer momento durante o período de teste.</p>
+        <p id="d-form-error-msg" style="display:none;color:var(--red);font-size:13px;margin-top:0.8rem;text-align:center;"></p>
       </form>
     </div>
   </div>
@@ -370,6 +384,89 @@
     </div>
   </div>
 </footer>
+
+<!-- ── Envio via Zoho Mail (form_type=diagnostico) ──────────────────────────
+     Mesmo endpoint /api/send-email usado pelo formulário de contato da home
+     (ver functions/api/send-email.js) — esse formulário não tinha handler
+     de envio: o clique só recarregava a página sem enviar nada. ──────────── -->
+<script>
+  function d_clearErrors() {
+    ['nome','email','telefone','empresa','servidores'].forEach(function(f) {
+      var el = document.getElementById('d-' + f);
+      var err = document.getElementById('d-err-' + f);
+      if (el) el.classList.remove('error');
+      if (err) err.textContent = '';
+    });
+    var msg = document.getElementById('d-form-error-msg');
+    if (msg) msg.style.display = 'none';
+  }
+
+  function d_validateForm() {
+    var valid = true;
+    var nome = document.getElementById('d-nome').value.trim();
+    var email = document.getElementById('d-email').value.trim();
+    var telefone = document.getElementById('d-telefone').value.trim();
+    var empresa = document.getElementById('d-empresa').value.trim();
+    var servidores = document.getElementById('d-servidores').value.trim();
+    var emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!nome) { document.getElementById('d-err-nome').textContent = 'Por favor, informe seu nome.'; document.getElementById('d-nome').classList.add('error'); valid = false; }
+    if (!email || !emailRegex.test(email)) { document.getElementById('d-err-email').textContent = 'Informe um e-mail válido.'; document.getElementById('d-email').classList.add('error'); valid = false; }
+    if (!telefone) { document.getElementById('d-err-telefone').textContent = 'Por favor, informe seu WhatsApp.'; document.getElementById('d-telefone').classList.add('error'); valid = false; }
+    if (!empresa) { document.getElementById('d-err-empresa').textContent = 'Por favor, informe sua empresa.'; document.getElementById('d-empresa').classList.add('error'); valid = false; }
+    if (!servidores) { document.getElementById('d-err-servidores').textContent = 'Por favor, informe uma estimativa.'; document.getElementById('d-servidores').classList.add('error'); valid = false; }
+    return valid;
+  }
+
+  document.getElementById('diagnostico-form').addEventListener('submit', function (event) {
+    event.preventDefault();
+    d_clearErrors();
+    if (!d_validateForm()) return;
+
+    var btn = document.getElementById('d-btn-submit');
+    var btnText = document.getElementById('d-btn-text');
+    var btnLoading = document.getElementById('d-btn-loading');
+    btn.disabled = true;
+    btnText.style.display = 'none';
+    btnLoading.style.display = 'inline';
+
+    var fd = new FormData();
+    fd.append('form_type', 'diagnostico');
+    fd.append('nome', document.getElementById('d-nome').value.trim());
+    fd.append('email', document.getElementById('d-email').value.trim());
+    fd.append('telefone', document.getElementById('d-telefone').value.trim());
+    fd.append('empresa', document.getElementById('d-empresa').value.trim());
+    fd.append('servidores', document.getElementById('d-servidores').value.trim());
+    var mensagem = document.getElementById('d-mensagem').value.trim();
+    if (mensagem) fd.append('mensagem', mensagem);
+
+    // Domínio do Worker direto — mesmo motivo do formulário de contato da
+    // home (CDN na frente de glctech.com.br ainda não repassa POST).
+    fetch('https://site2-0.aluiz-cez.workers.dev/api/send-email', {
+      method: 'POST',
+      body: fd
+    })
+    .then(function (res) { return res.json(); })
+    .then(function (data) {
+      if (data.success) {
+        document.getElementById('diagnostico-form').style.display = 'none';
+        document.getElementById('d-form-success').style.display = 'block';
+        if (typeof gtag === 'function') gtag('event', 'generate_lead', { lead_type: 'diagnostico' });
+      } else {
+        throw new Error(data.message || 'Erro desconhecido');
+      }
+    })
+    .catch(function () {
+      var errMsg = document.getElementById('d-form-error-msg');
+      errMsg.textContent = 'Erro ao enviar. Tente novamente ou fale no WhatsApp abaixo.';
+      errMsg.style.display = 'block';
+    })
+    .finally(function () {
+      btn.disabled = false;
+      btnText.style.display = 'inline';
+      btnLoading.style.display = 'none';
+    });
+  });
+</script>
 
 </body>
 </html>
