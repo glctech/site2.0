@@ -709,7 +709,7 @@
       <h1><span data-i18n="hero.h1.line1">Visibilidade Total</span><br><span data-i18n="hero.h1.line2">da Sua</span> <span data-i18n="hero.h1.span" style="color:var(--red)">Infraestrutura</span><br><span data-i18n="hero.h1.line3">de TI</span></h1>
       <p data-i18n="hero.p">Detectamos falhas antes que impactem seu negócio. Monitoramento inteligente, segurança avançada e suporte especializado — tudo em um único parceiro.</p>
       <div class="hero-actions">
-        <a href="diagnostico-zabbix.html" class="btn-primary"><span data-i18n="hero.cta1">Solicitar Diagnóstico</span> <i class="fa-solid fa-arrow-right"></i></a>
+        <a href="diagnostico-zabbix.html" class="btn-primary"><span data-i18n="hero.cta1">Solicitar Diagnóstico Gratuito</span> <i class="fa-solid fa-arrow-right"></i></a>
         <a href="#services" class="btn-outline" data-i18n="hero.cta2">Ver Soluções</a>
       </div>
     </div>
@@ -1536,6 +1536,7 @@
       if (data.success) {
         document.getElementById('contact-form').style.display = 'none';
         document.getElementById('form-success').style.display = 'block';
+        if (typeof gtag === 'function') gtag('event', 'generate_lead', { lead_type: 'contato' });
       } else {
         throw new Error(data.message || 'Erro desconhecido');
       }
