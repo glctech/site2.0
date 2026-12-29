@@ -475,6 +475,25 @@
   .nl-popup-submit:disabled { opacity: 0.6; cursor: not-allowed; }
   .nl-popup-status { font-size: 12px; margin-top: 8px; min-height: 16px; color: var(--gray-dim); }
   @media (max-width: 480px) { .nl-popup { padding: 1.5rem; } }
+
+  /* Pop-up temporário de Boas Festas (remover após virada do ano) */
+  .nye-popup-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.78); display: flex; align-items: center; justify-content: center; z-index: 2100; padding: 1rem; opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+  .nye-popup-overlay.nye-popup-show { opacity: 1; pointer-events: auto; }
+  .nye-popup { background: linear-gradient(160deg, #141414, #000000); border: 1px solid var(--dark-border); border-radius: var(--radius-lg); padding: 2.6rem 2.2rem; max-width: 440px; width: 100%; position: relative; box-shadow: 0 30px 80px rgba(0,0,0,0.6); text-align: center; overflow: hidden; transform: translateY(14px) scale(0.98); transition: transform 0.3s ease; }
+  .nye-popup-overlay.nye-popup-show .nye-popup { transform: translateY(0) scale(1); }
+  .nye-popup-glow { position: absolute; top: -40%; left: 50%; width: 260px; height: 260px; transform: translateX(-50%); background: radial-gradient(circle, rgba(230,38,44,0.35), transparent 70%); pointer-events: none; }
+  .nye-popup-ring { width: 86px; height: 86px; margin: 0 auto 1.4rem; position: relative; }
+  .nye-popup-ring::before, .nye-popup-ring::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.35); }
+  .nye-popup-ring::after { border-color: rgba(230,38,44,0.65); transform: rotate(55deg) scaleY(0.55); }
+  .nye-popup-ring span { position: absolute; width: 7px; height: 7px; border-radius: 50%; background: var(--red); top: 6px; left: 50%; transform: translateX(-50%); box-shadow: 0 0 10px 2px rgba(230,38,44,0.7); }
+  .nye-popup-close { position: absolute; top: 10px; right: 12px; background: none; border: none; color: var(--gray-dim); font-size: 24px; line-height: 1; cursor: pointer; padding: 6px 10px; z-index: 1; }
+  .nye-popup-close:hover { color: var(--white); }
+  .nye-popup-eyebrow { position: relative; font-family: var(--font-display); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--red); margin-bottom: 0.6rem; }
+  .nye-popup h3 { position: relative; font-family: var(--font-display); color: var(--white); font-size: 1.7rem; font-weight: 800; margin: 0; line-height: 1.25; }
+  .nye-popup h3 .nye-year { display: block; font-size: 2.3rem; margin-top: 2px; }
+  .nye-popup-rule { position: relative; width: 70px; height: 3px; background: var(--red); margin: 1rem auto 1.2rem; border-radius: 2px; }
+  .nye-popup-msg { position: relative; color: var(--gray-dim); font-size: 14.5px; line-height: 1.7; margin: 0; }
+  @media (max-width: 480px) { .nye-popup { padding: 2.2rem 1.4rem; } }
   .footer-col h4 { font-family: var(--font-display); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.15em; color: var(--gray-dim); margin-bottom: 1.2rem; }
   .footer-links { list-style: none; display: flex; flex-direction: column; gap: 0.7rem; }
   .footer-links a { text-decoration: none; font-size: 14px; color: var(--gray-dim); transition: color var(--transition); }
@@ -1652,6 +1671,9 @@
   }
   function openPopup() {
     if (shown || !shouldShow()) return;
+    // Não sobrepõe o pop-up temporário de Boas Festas, se estiver aberto.
+    var nyeOverlay = document.getElementById('nye-popup-overlay');
+    if (nyeOverlay && !nyeOverlay.hidden) return;
     shown = true;
     overlay.hidden = false;
     requestAnimationFrame(function () { overlay.classList.add('nl-popup-show'); });
@@ -1713,6 +1735,58 @@
         btn.disabled = false;
       });
   });
+})();
+</script>
+
+<!-- Pop-up temporário de Boas Festas — some sozinho após 01/01/2027 (horário de
+     Brasília) e não precisa ser removido manualmente, mas vale apagar este
+     bloco depois do início de janeiro para não deixar código morto. -->
+<div class="nye-popup-overlay" id="nye-popup-overlay" hidden>
+  <div class="nye-popup" role="dialog" aria-modal="true" aria-labelledby="nye-popup-title">
+    <div class="nye-popup-glow"></div>
+    <button type="button" class="nye-popup-close" id="nye-popup-close" aria-label="Fechar">&times;</button>
+    <div class="nye-popup-ring"><span></span></div>
+    <div class="nye-popup-eyebrow">GLCTech deseja</div>
+    <h3 id="nye-popup-title">Boas Festas!<span class="nye-year">Feliz 2027</span></h3>
+    <div class="nye-popup-rule"></div>
+    <p class="nye-popup-msg">Obrigado pela confiança neste ano. Que 2027 venha com ainda mais estabilidade, segurança e crescimento para o seu negócio.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var STORAGE_KEY = 'glc_nye_popup_2027';
+  // Horário de Brasília (America/Sao_Paulo, UTC-3 o ano todo — sem horário de
+  // verão desde 2019). Passado esse instante o pop-up nunca mais aparece.
+  var CUTOFF = Date.parse('2027-01-01T00:00:00-03:00');
+  var overlay = document.getElementById('nye-popup-overlay');
+  var closeBtn = document.getElementById('nye-popup-close');
+
+  function alreadyDismissed() {
+    try { return localStorage.getItem(STORAGE_KEY) === '1'; } catch (e) { return false; }
+  }
+  function markDismissed() {
+    try { localStorage.setItem(STORAGE_KEY, '1'); } catch (e) { /* localStorage indisponível */ }
+  }
+
+  function closePopup() {
+    overlay.classList.remove('nye-popup-show');
+    setTimeout(function () { overlay.hidden = true; }, 300);
+    markDismissed();
+  }
+
+  if (Date.now() < CUTOFF && !alreadyDismissed()) {
+    setTimeout(function () {
+      // Não sobrepõe o pop-up da newsletter, se por algum motivo já estiver aberto.
+      var nlOverlay = document.getElementById('nl-popup-overlay');
+      if (nlOverlay && !nlOverlay.hidden) return;
+      overlay.hidden = false;
+      requestAnimationFrame(function () { overlay.classList.add('nye-popup-show'); });
+    }, 1200);
+
+    closeBtn.addEventListener('click', closePopup);
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closePopup(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !overlay.hidden) closePopup(); });
+  }
 })();
 </script>
 
